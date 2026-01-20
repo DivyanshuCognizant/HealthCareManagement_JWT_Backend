@@ -2,7 +2,9 @@ package com.example.HealthCareManagement.controller;
 
 import com.example.HealthCareManagement.entity.Appointment;
 import com.example.HealthCareManagement.service.AppointmentService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/appointments")
@@ -15,13 +17,19 @@ public class AppointmentController {
     }
 
     @PostMapping("/book")
-    public String book(@RequestBody Appointment appointment) {
-        // 1. Save the appointment first
-        Appointment saved = appointmentService.bookAppointment(appointment);
+    public Appointment book(@RequestBody Appointment appointment) {
+        return appointmentService.bookAppointment(appointment);
+    }
 
-        // 2. Create your special message
-        return "Doctor" + saved.getDoctor().getName() + " will see you on " +
-                saved.getTimeSlot() + ", please be on time, thank you " +
-                saved.getPatient().getName();
+    @PutMapping("/reschedule/{id}")
+    public Appointment reschedule(
+            @PathVariable Long id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime newDate) {
+        return appointmentService.rescheduleAppointment(id, newDate);
+    }
+
+    @PutMapping("/cancel/{id}")
+    public Appointment cancel(@PathVariable Long id) {
+        return appointmentService.cancelAppointment(id);
     }
 }

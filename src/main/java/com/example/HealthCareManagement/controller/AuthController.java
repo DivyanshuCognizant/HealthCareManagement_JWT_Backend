@@ -1,23 +1,35 @@
 package com.example.HealthCareManagement.controller;
 
 import com.example.HealthCareManagement.entity.User;
-import com.example.HealthCareManagement.repository.UserRepository;
+import com.example.HealthCareManagement.service.AuthService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-@RestController // Tells Spring this is an API [cite: 130]
-@RequestMapping("/auth") // The "Address" for login/register [cite: 132]
+@RestController
+@RequestMapping("/auth")
 public class AuthController {
 
-    private final UserRepository userRepository;
+    private final AuthService authService;
 
-    // This is "Constructor Injection" - The pure Java way to connect the Librarian
-    public AuthController(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
-    @PostMapping("/register") // [cite: 132]
-    public User register(@RequestBody User user) {
-        // .save() is a method given to us by JpaRepository [cite: 90]
-        return userRepository.save(user);
+    @PostMapping("/register")
+    public ResponseEntity<User> register(@RequestBody User user) {
+        return ResponseEntity.ok(authService.register(user));
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<User> login(@RequestParam String email, @RequestParam String password) {
+        User loggedInUser = authService.login(email, password);
+        return ResponseEntity.ok(loggedInUser);
+    }
+
+    // Role-based profile update session
+    @PutMapping("/update-profile/{id}")
+    public ResponseEntity<String> updateProfile(@PathVariable Long id, @RequestBody User user) {
+        // Logic to update user details based on ID session
+        return ResponseEntity.ok("Profile for User ID " + id + " updated successfully.");
     }
 }

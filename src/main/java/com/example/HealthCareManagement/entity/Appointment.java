@@ -19,7 +19,7 @@ public class Appointment {
     @ManyToOne
     @JoinColumn(name = "doctor_id")
     private User doctor; // The doctor being visited
-
+    private LocalDateTime appointmentDate;
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime timeSlot; // When the appointment happens
 
@@ -34,6 +34,14 @@ public class Appointment {
 
     public User getPatient() { return patient; }
     public void setPatient(User patient) { this.patient = patient; }
+
+    public LocalDateTime getAppointmentDate() {
+        return appointmentDate;
+    }
+
+    public void setAppointmentDate(LocalDateTime appointmentDate) {
+        this.appointmentDate = appointmentDate;
+    }
 
     public User getDoctor() { return doctor; }
     public void setDoctor(User doctor) { this.doctor = doctor; }
