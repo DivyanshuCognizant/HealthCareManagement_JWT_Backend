@@ -1,55 +1,50 @@
 package com.example.HealthCareManagement.entity;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
-import lombok.Data;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Entity
 @Table(name = "users")
-@Data // This automatically generates Getters, Setters, and toString()
 public class User {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id; // Matches PatientID/DoctorID requirements [cite: 39, 63]
+    private Long id;
 
     @Column(unique = true, nullable = false)
     private String email;
 
+    @JsonProperty(value = "password", access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false)
-    private String passwordHash; // Used for secure login
+    private String passwordHash;
 
-    private String name; // Required for all profiles [cite: 40]
+    private String name;
+    private String role; // "DOCTOR" or "PATIENT"
+    private String phone; // This satisfies "ContactDetails" [cite: 43]
 
-    private String role; // Can be 'PATIENT' or 'DOCTOR'
+    // --- Doctor Specific Fields [cite: 13-14] ---
+    private String specialization;
+    private Integer experienceYears;
+    private String bio;
 
-    // --- Patient Specific Fields ---
-    @Column(length = 1000)
-    private String medicalHistory; // Supports Requirement 4.1.3 [cite: 42]
+    // --- Patient Specific Fields [cite: 7-8, 42] ---
+    private String medicalHistory; // General profile summary [cite: 42]
+    private String bloodGroup;
+    private String gender;
+    private String dateOfBirth; // Required field [cite: 41]
 
-    private String phone; // Supports ContactDetails requirement [cite: 43]
-
-    // --- Doctor Specific Fields ---
-    private String specialization; // Supports Requirement 14 [cite: 14]
-
-    // Default Constructor (Required by JPA)
     public User() {}
 
-    // --- MANUAL GETTERS (If you are not using Lombok or if it fails) ---
-    // Note: Use 'passwordHash' to match your AuthService login logic
-
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
+    // GETTERS AND SETTERS (Maintaining all 13 fields)
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -57,13 +52,27 @@ public class User {
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
 
-    public String getMedicalHistory() { return medicalHistory; }
-    public void setMedicalHistory(String medicalHistory) { this.medicalHistory = medicalHistory; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
     public String getSpecialization() { return specialization; }
     public void setSpecialization(String specialization) { this.specialization = specialization; }
 
+    public Integer getExperienceYears() { return experienceYears; }
+    public void setExperienceYears(Integer experienceYears) { this.experienceYears = experienceYears; }
 
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
+
+    public String getMedicalHistory() { return medicalHistory; }
+    public void setMedicalHistory(String medicalHistory) { this.medicalHistory = medicalHistory; }
+
+    public String getBloodGroup() { return bloodGroup; }
+    public void setBloodGroup(String bloodGroup) { this.bloodGroup = bloodGroup; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public String getDateOfBirth() { return dateOfBirth; }
+    public void setDateOfBirth(String dateOfBirth) { this.dateOfBirth = dateOfBirth; }
 }

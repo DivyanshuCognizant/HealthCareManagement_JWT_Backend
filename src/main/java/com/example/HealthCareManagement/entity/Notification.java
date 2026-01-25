@@ -9,29 +9,34 @@ public class Notification {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long notificationId; // Matches LLD 4.5.2 [cite: 84]
+    private Long notificationId; //
 
     @ManyToOne
-    @JoinColumn(name = "patient_id", nullable = false)
-    private User patient; // Matches LLD 4.5.2 [cite: 85, 101]
+    @JoinColumn(name = "user_id")
+    private User recipient; // This is the "Symbol" that was missing
 
     @Column(nullable = false)
-    private String message; // Matches LLD 4.5.2 [cite: 87]
+    private String message; //
 
-    private LocalDateTime timestamp; // Matches LLD 4.5.2 [cite: 89]
+    private LocalDateTime timestamp; //
+
+    private boolean isRead = false;
 
     public Notification() {}
 
-    // --- Getters and Setters ---
+    // Getters and Setters - MUST match these names
     public Long getNotificationId() { return notificationId; }
-    public void setNotificationId(Long id) { this.notificationId = id; }
+    public void setNotificationId(Long notificationId) { this.notificationId = notificationId; }
 
-    public User getPatient() { return patient; }
-    public void setPatient(User patient) { this.patient = patient; }
+    public User getRecipient() { return recipient; }
+    public void setRecipient(User recipient) { this.recipient = recipient; }
 
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
 
     public LocalDateTime getTimestamp() { return timestamp; }
-    public void setTimestamp(LocalDateTime ts) { this.timestamp = ts; }
+    public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+
+    public boolean isRead() { return isRead; }
+    public void setRead(boolean read) { isRead = read; }
 }

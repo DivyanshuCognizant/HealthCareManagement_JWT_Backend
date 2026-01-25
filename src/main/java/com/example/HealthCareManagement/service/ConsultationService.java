@@ -62,7 +62,7 @@ public class ConsultationService {
 
         // 5. Trigger Notification (Requirement 4.5: Notification and Reminder) [cite: 18, 77, 79]
         Notification notification = new Notification();
-        notification.setPatient(appt.getPatient());
+        notification.setRecipient(appt.getPatient());
         notification.setMessage("New medical record added by Dr. " + appt.getDoctor().getName() + ". Please check your history.");
         notification.setTimestamp(LocalDateTime.now());
         notificationRepo.save(notification);
