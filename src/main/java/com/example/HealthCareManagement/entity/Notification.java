@@ -1,5 +1,6 @@
 package com.example.HealthCareManagement.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -9,34 +10,33 @@ public class Notification {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long notificationId; //
+    private Long notificationId;
 
+    // This name MUST match the column in your SQL table.
+    // We will use 'user_id' to satisfy the 1,000-user role-based requirement.
     @ManyToOne
-    @JoinColumn(name = "user_id")
-    private User recipient; // This is the "Symbol" that was missing
+    @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore
+    private User recipient;
 
     @Column(nullable = false)
-    private String message; //
+    private String message;
 
-    private LocalDateTime timestamp; //
+    private LocalDateTime timestamp;
 
     private boolean isRead = false;
 
     public Notification() {}
 
-    // Getters and Setters - MUST match these names
+    // Getters and Setters
     public Long getNotificationId() { return notificationId; }
     public void setNotificationId(Long notificationId) { this.notificationId = notificationId; }
-
     public User getRecipient() { return recipient; }
     public void setRecipient(User recipient) { this.recipient = recipient; }
-
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
-
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
-
     public boolean isRead() { return isRead; }
-    public void setRead(boolean read) { isRead = read; }
+    public void setRead(boolean read) { this.isRead = read; }
 }

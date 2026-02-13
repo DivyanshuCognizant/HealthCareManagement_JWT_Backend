@@ -1,5 +1,6 @@
 package com.example.HealthCareManagement.entity;
 import com.example.HealthCareManagement.entity.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -12,10 +13,12 @@ public class Appointment {
 
     @ManyToOne
     @JoinColumn(name = "patient_id")
+    @JsonIgnore
     private User patient; // Link to PatientID
 
     @ManyToOne
     @JoinColumn(name = "doctor_id")
+    @JsonIgnore
     private User doctor; // Link to DoctorID
 
     @ManyToOne

@@ -5,6 +5,7 @@ import com.example.HealthCareManagement.entity.MedicalHistory;
 import com.example.HealthCareManagement.service.AppointmentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -17,57 +18,62 @@ public class AppointmentController {
         this.appointmentService = appointmentService;
     }
 
-    @PostMapping("/book/{patientId}/{slotId}")
+    // 1. Book Appointment (Uses Principal for Patient Identity)
+    @PostMapping("/book/{slotId}")
     public ResponseEntity<Appointment> book(
-            @PathVariable Long patientId,
+            Principal principal,
             @PathVariable Long slotId,
             @RequestParam(required = false) String comment) {
-        return ResponseEntity.ok(appointmentService.bookAppointment(patientId, slotId, comment));
+        // principal.getName() provides the patient's email from JWT
+        return ResponseEntity.ok(appointmentService.bookAppointmentByEmail(principal.getName(), slotId, comment));
     }
 
-    @PutMapping("/cancel/{userId}/{appointmentId}")
+    // 2. Cancel Appointment
+    @PutMapping("/cancel/{appointmentId}")
     public ResponseEntity<String> cancel(
-            @PathVariable Long userId,
+            Principal principal,
             @PathVariable Long appointmentId,
             @RequestParam String reason) {
-        appointmentService.cancelAppointment(userId, appointmentId, reason);
+        appointmentService.cancelAppointmentByEmail(principal.getName(), appointmentId, reason);
         return ResponseEntity.ok("Cancelled successfully.");
     }
 
-    @PutMapping("/reschedule/{userId}/{appointmentId}/{newSlotId}")
+    // 3. Reschedule Appointment
+    @PutMapping("/reschedule/{appointmentId}/{newSlotId}")
     public ResponseEntity<Appointment> reschedule(
-            @PathVariable Long userId,
+            Principal principal,
             @PathVariable Long appointmentId,
             @PathVariable Long newSlotId,
             @RequestParam String reason) {
-        return ResponseEntity.ok(appointmentService.reschedule(userId, appointmentId, newSlotId, reason));
+        return ResponseEntity.ok(appointmentService.rescheduleByEmail(principal.getName(), appointmentId, newSlotId, reason));
     }
 
-    @GetMapping("/patient/{patientId}")
-    public ResponseEntity<List<Appointment>> getPatientAppts(@PathVariable Long patientId) {
-        return ResponseEntity.ok(appointmentService.getPatientAppointments(patientId));
+    // 4. View My Schedule (Patient View)
+    @GetMapping("/my-appointments/patient")
+    public ResponseEntity<List<Appointment>> getPatientAppts(Principal principal) {
+        return ResponseEntity.ok(appointmentService.getPatientAppointmentsByEmail(principal.getName()));
     }
 
-    @GetMapping("/doctor/{doctorId}")
-    public ResponseEntity<List<Appointment>> getDoctorAppts(@PathVariable Long doctorId) {
-        return ResponseEntity.ok(appointmentService.getDoctorAppointments(doctorId));
+    // 5. View My Schedule (Doctor View)
+    @GetMapping("/my-appointments/doctor")
+    public ResponseEntity<List<Appointment>> getDoctorAppts(Principal principal) {
+        return ResponseEntity.ok(appointmentService.getDoctorAppointmentsByEmail(principal.getName()));
     }
 
-    // --- NEW METHODS ADDED BELOW TO MATCH LLD REQUIREMENTS ---
-
-    // 1. Module 2.4: Complete Appointment & Record History [cite: 16, 54, 68]
-    @PutMapping("/complete/{doctorId}/{appointmentId}")
+    // 6. Complete Appointment & Record History (Doctor Only)
+    @PutMapping("/complete/{appointmentId}")
     public ResponseEntity<MedicalHistory> complete(
-            @PathVariable Long doctorId,
+            Principal principal,
             @PathVariable Long appointmentId,
             @RequestParam String diagnosis,
             @RequestParam String treatment) {
-        return ResponseEntity.ok(appointmentService.completeAppointment(doctorId, appointmentId, diagnosis, treatment));
+        return ResponseEntity.ok(appointmentService.completeAppointmentByEmail(principal.getName(), appointmentId, diagnosis, treatment));
     }
 
-    // 2. Module 4.4: View Patient Medical History [cite: 17, 68]
+    // 7. View Patient Medical History (Patient views their own, or Doctor views specific patient)
     @GetMapping("/history/{patientId}")
     public ResponseEntity<List<MedicalHistory>> getHistory(@PathVariable Long patientId) {
+        // Keeping patientId here because a Doctor needs to see a specific patient's history
         return ResponseEntity.ok(appointmentService.getPatientHistory(patientId));
     }
 }

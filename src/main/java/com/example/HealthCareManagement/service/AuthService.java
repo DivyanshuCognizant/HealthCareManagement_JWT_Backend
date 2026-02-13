@@ -3,49 +3,48 @@ package com.example.HealthCareManagement.service;
 import com.example.HealthCareManagement.entity.User;
 import com.example.HealthCareManagement.exception.AppointmentException;
 import com.example.HealthCareManagement.repository.UserRepository;
-import com.example.HealthCareManagement.utility.SessionManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 public class AuthService {
 
     private final UserRepository userRepo;
-    private final SessionManager sessionManager;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(UserRepository userRepo, SessionManager sessionManager, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository userRepo, PasswordEncoder passwordEncoder) {
         this.userRepo = userRepo;
-        this.sessionManager = sessionManager;
         this.passwordEncoder = passwordEncoder;
     }
 
-    /**
-     * Internal Guard: Prevents registration or login if a session is already active.
-     */
-    private void ensureNoActiveSession() {
-        if (sessionManager.hasAnyActiveSession()) {
-            throw new AppointmentException("An active session already exists. Please logout before trying to register or login again.");
-        }
-    }
 
     /**
-     * REGISTER: Hashes password and saves user.
-     * Guarded by ensureNoActiveSession.
+     * REGISTER: Implements the @apollo.com domain check and sets approval status.
      */
+    @Transactional
     public User register(User user) {
-        ensureNoActiveSession();
-
         if (user.getEmail() == null || user.getEmail().isEmpty()) {
             throw new AppointmentException("Email cannot be empty.");
         }
 
         String cleanEmail = user.getEmail().trim().toLowerCase();
+
+        // --- APOLLO DOMAIN LOGIC ---
+        if (cleanEmail.endsWith("@apollo.com")) {
+            user.setRole("DOCTOR");
+            user.setEnabled(false); // Doctors start as PENDING
+        } else {
+            user.setRole("PATIENT");
+            user.setEnabled(true);  // Patients are auto-approved
+        }
+
         if (userRepo.findByEmail(cleanEmail).isPresent()) {
             throw new AppointmentException("User with this email already exists.");
         }
 
-        // Fixed length check (Requires @JsonProperty in User entity)
         if (user.getPasswordHash() == null || user.getPasswordHash().trim().length() < 6) {
             throw new AppointmentException("Password must be at least 6 characters long.");
         }
@@ -57,42 +56,34 @@ public class AuthService {
     }
 
     /**
-     * LOGIN: Starts a session.
-     * Guarded by ensureNoActiveSession.
+     * LOGIN: Validates credentials and checks Admin Approval status.
      */
     public User login(String email, String password) {
-        ensureNoActiveSession();
-
         if (email == null || password == null) {
             throw new AppointmentException("Email and password are required.");
         }
 
+
         User user = userRepo.findByEmail(email.trim().toLowerCase())
                 .orElseThrow(() -> new AppointmentException("Invalid credentials."));
+
+        // --- ACCOUNT STATUS CHECK ---
+        if (!user.isEnabled()) {
+            throw new AppointmentException("Account pending Admin approval. Please contact support.");
+        }
 
         if (!passwordEncoder.matches(password.trim(), user.getPasswordHash())) {
             throw new AppointmentException("Invalid credentials.");
         }
 
-        sessionManager.startSession(user.getId());
         return user;
     }
 
     /**
-     * LOGOUT: Ends a session.
+     * CHANGE PASSWORD: Based on User ID (Internal Security Module).
      */
-    public void logout(Long userId) {
-        sessionManager.endSession(userId);
-    }
-
-    /**
-     * CHANGE PASSWORD: Requires active session and old password verification.
-     */
+    @Transactional
     public void changePassword(Long userId, String oldPass, String newPass) {
-        if (!sessionManager.isSessionActive(userId)) {
-            throw new AppointmentException("Access Denied: Please login first.");
-        }
-
         User user = userRepo.findById(userId)
                 .orElseThrow(() -> new AppointmentException("User not found."));
 
@@ -109,50 +100,48 @@ public class AuthService {
     }
 
     /**
-     * UPDATE DOCTOR PROFILE: Handles specialization and experience.
+     * UPDATE DOCTOR PROFILE: Manual mapping to prevent data loss.
      */
-    public User updateDoctorProfile(Long userId, User updatedInfo) {
-        if (!sessionManager.isSessionActive(userId)) {
-            throw new AppointmentException("Access Denied: Please login first.");
-        }
+    @Transactional
+    public User updateDoctorByEmail(String email, User newData) {
+        User existingDoctor = userRepo.findByEmail(email)
+                .orElseThrow(() -> new AppointmentException("Doctor not found with email: " + email));
 
-        User doctor = userRepo.findById(userId)
-                .orElseThrow(() -> new AppointmentException("Doctor profile not found."));
+        if (newData.getName() != null) existingDoctor.setName(newData.getName());
+        if (newData.getSpecialization() != null) existingDoctor.setSpecialization(newData.getSpecialization());
+        if (newData.getExperienceYears() != null) existingDoctor.setExperienceYears(newData.getExperienceYears());
+        if (newData.getPhone() != null) existingDoctor.setPhone(newData.getPhone());
+        if (newData.getBio() != null) existingDoctor.setBio(newData.getBio());
 
-        if (!"DOCTOR".equalsIgnoreCase(doctor.getRole())) {
-            throw new AppointmentException("Unauthorized: Only Doctors can update this profile.");
-        }
-
-        if (updatedInfo.getSpecialization() != null) doctor.setSpecialization(updatedInfo.getSpecialization());
-        if (updatedInfo.getExperienceYears() != null) doctor.setExperienceYears(updatedInfo.getExperienceYears());
-        if (updatedInfo.getBio() != null) doctor.setBio(updatedInfo.getBio());
-        if (updatedInfo.getName() != null) doctor.setName(updatedInfo.getName());
-        if (updatedInfo.getPhone() != null) doctor.setPhone(updatedInfo.getPhone());
-
-        return userRepo.save(doctor);
+        return userRepo.saveAndFlush(existingDoctor);
     }
 
     /**
-     * UPDATE PATIENT PROFILE: Handles medical history and blood group.
+     * UPDATE PATIENT PROFILE: Ensures immediate DB synchronization.
      */
-    public User updatePatientProfile(Long userId, User updatedInfo) {
-        if (!sessionManager.isSessionActive(userId)) {
-            throw new AppointmentException("Access Denied: Please login first.");
-        }
+    @Transactional
+    public User updatePatientByEmail(String email, User newData) {
+        User existingPatient = userRepo.findByEmail(email)
+                .orElseThrow(() -> new AppointmentException("Patient not found with email: " + email));
 
-        User patient = userRepo.findById(userId)
-                .orElseThrow(() -> new AppointmentException("Patient profile not found."));
+        if (newData.getName() != null) existingPatient.setName(newData.getName());
+        if (newData.getPhone() != null) existingPatient.setPhone(newData.getPhone());
+        if (newData.getMedicalHistory() != null) existingPatient.setMedicalHistory(newData.getMedicalHistory());
+        if (newData.getBloodGroup() != null) existingPatient.setBloodGroup(newData.getBloodGroup());
+        if (newData.getGender() != null) existingPatient.setGender(newData.getGender());
+        if (newData.getDateOfBirth() != null) existingPatient.setDateOfBirth(newData.getDateOfBirth());
 
-        if (!"PATIENT".equalsIgnoreCase(patient.getRole())) {
-            throw new AppointmentException("Unauthorized: Only Patients can update this profile.");
-        }
+        return userRepo.saveAndFlush(existingPatient);
+    }
 
-        if (updatedInfo.getMedicalHistory() != null) patient.setMedicalHistory(updatedInfo.getMedicalHistory());
-        if (updatedInfo.getBloodGroup() != null) patient.setBloodGroup(updatedInfo.getBloodGroup());
-        if (updatedInfo.getGender() != null) patient.setGender(updatedInfo.getGender());
-        if (updatedInfo.getDateOfBirth() != null) patient.setDateOfBirth(updatedInfo.getDateOfBirth());
-        if (updatedInfo.getName() != null) patient.setName(updatedInfo.getName());
-
-        return userRepo.save(patient);
+    /**
+     * ADMIN ACTION: Enable/Approve User.
+     */
+    @Transactional
+    public void approveUser(Long id) {
+        User user = userRepo.findById(id)
+                .orElseThrow(() -> new AppointmentException("User ID " + id + " not found."));
+        user.setEnabled(true);
+        userRepo.save(user);
     }
 }

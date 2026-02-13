@@ -2,10 +2,7 @@ package com.example.HealthCareManagement.service;
 
 import com.example.HealthCareManagement.entity.*;
 import com.example.HealthCareManagement.exception.AppointmentException;
-import com.example.HealthCareManagement.entity.Notification;
 import com.example.HealthCareManagement.repository.*;
-import com.example.HealthCareManagement.utility.SessionManager;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
@@ -14,37 +11,34 @@ import java.util.List;
 
 @Service
 public class AppointmentService {
-    @Autowired
+
     private final AppointmentRepository appointmentRepo;
-    @Autowired
     private final AvailabilityRepository availabilityRepo;
-    @Autowired
     private final UserRepository userRepo;
-    @Autowired
     private final MedicalHistoryRepository medicalHistoryRepo;
-    @Autowired// ADDED THIS
-    private final SessionManager sessionManager;
+    private final NotificationService notificationService;
 
     public AppointmentService(AppointmentRepository appointmentRepo,
                               AvailabilityRepository availabilityRepo,
                               UserRepository userRepo,
-                              MedicalHistoryRepository medicalHistoryRepo, // ADDED THIS
-                              SessionManager sessionManager) {
+                              MedicalHistoryRepository medicalHistoryRepo,
+                              NotificationService notificationService) {
         this.appointmentRepo = appointmentRepo;
         this.availabilityRepo = availabilityRepo;
         this.userRepo = userRepo;
-        this.medicalHistoryRepo = medicalHistoryRepo; // ADDED THIS
-        this.sessionManager = sessionManager;
+        this.medicalHistoryRepo = medicalHistoryRepo;
+        this.notificationService = notificationService;
+    }
+
+    // Helper method to find user by email safely
+    private User findUserByEmail(String email) {
+        return userRepo.findByEmail(email)
+                .orElseThrow(() -> new AppointmentException("User not found with email: " + email));
     }
 
     @Transactional
-    public Appointment bookAppointment(Long patientId, Long slotId, String initialComment) {
-        if (!sessionManager.isSessionActive(patientId)) {
-            throw new AppointmentException("Access Denied: Please login first.");
-        }
-
-        User patient = userRepo.findById(patientId)
-                .orElseThrow(() -> new AppointmentException("Patient not found."));
+    public Appointment bookAppointmentByEmail(String email, Long slotId, String initialComment) {
+        User patient = findUserByEmail(email);
 
         Availability slot = availabilityRepo.findById(slotId)
                 .orElseThrow(() -> new AppointmentException("Slot not found."));
@@ -57,42 +51,49 @@ public class AppointmentService {
         appointment.setPatient(patient);
         appointment.setDoctor(slot.getDoctor());
         appointment.setAvailability(slot);
-        appointment.setStatus("Scheduled"); // Matches LLD Status
+        appointment.setStatus("Scheduled");
         appointment.setCreatedAt(LocalDateTime.now());
         appointment.setComments("Booking Note: " + (initialComment != null ? initialComment : "N/A"));
 
         slot.setBooked(true);
         availabilityRepo.save(slot);
-        return appointmentRepo.save(appointment);
+
+        Appointment savedAppt = appointmentRepo.save(appointment);
+
+        try {
+            notificationService.createNotification(patient, "Booking confirmed with Dr. " + slot.getDoctor().getName());
+            notificationService.createNotification(slot.getDoctor(), "New booking from patient: " + patient.getName());
+        } catch (Exception e) {
+            System.err.println("Notification failed: " + e.getMessage());
+        }
+
+        return savedAppt;
     }
 
     @Transactional
-    public void cancelAppointment(Long userId, Long appointmentId, String reason) {
-        if (!sessionManager.isSessionActive(userId)) {
-            throw new AppointmentException("Login required.");
-        }
+    public void cancelAppointmentByEmail(String email, Long appointmentId, String reason) {
+        User user = findUserByEmail(email);
 
         Appointment appt = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException("Appointment not found."));
 
-        if (!appt.getPatient().getId().equals(userId) && !appt.getDoctor().getId().equals(userId)) {
-            throw new AppointmentException("Unauthorized.");
+        // Security Check: Ensure the user cancelling is either the Doctor or the Patient of THIS appointment
+        if (!appt.getPatient().getId().equals(user.getId()) && !appt.getDoctor().getId().equals(user.getId())) {
+            throw new AppointmentException("Access Denied: You cannot cancel someone else's appointment.");
         }
 
         Availability slot = appt.getAvailability();
         slot.setBooked(false);
         availabilityRepo.save(slot);
 
-        appt.setStatus("Cancelled"); // Matches LLD Status
-        appt.setComments("Cancelled. Reason: " + reason);
+        appt.setStatus("Cancelled");
+        appt.setComments("Cancelled by " + user.getName() + ". Reason: " + reason);
         appointmentRepo.save(appt);
     }
 
     @Transactional
-    public Appointment reschedule(Long userId, Long appointmentId, Long newSlotId, String reason) {
-        if (!sessionManager.isSessionActive(userId)) {
-            throw new AppointmentException("Login required.");
-        }
+    public Appointment rescheduleByEmail(String email, Long appointmentId, Long newSlotId, String reason) {
+        User user = findUserByEmail(email);
 
         Appointment appt = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException("Appointment not found."));
@@ -102,9 +103,11 @@ public class AppointmentService {
 
         if (newSlot.isBooked()) throw new AppointmentException("New slot taken.");
 
+        // Release old slot
         appt.getAvailability().setBooked(false);
         availabilityRepo.save(appt.getAvailability());
 
+        // Book new slot
         newSlot.setBooked(true);
         availabilityRepo.save(newSlot);
 
@@ -113,44 +116,39 @@ public class AppointmentService {
         return appointmentRepo.save(appt);
     }
 
-    // --- NEW: MEDICAL HISTORY & COMPLETION MODULE [cite: 15-16, 54, 66-76] ---
-
     @Transactional
-    public MedicalHistory completeAppointment(Long doctorId, Long appointmentId, String diagnosis, String treatment) {
-        if (!sessionManager.isSessionActive(doctorId)) {
-            throw new AppointmentException("Doctor must be logged in.");
-        }
+    public MedicalHistory completeAppointmentByEmail(String email, Long appointmentId, String diagnosis, String treatment) {
+        User doctor = findUserByEmail(email);
 
         Appointment appt = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException("Appointment not found."));
 
-        if (!appt.getDoctor().getId().equals(doctorId)) {
-            throw new AppointmentException("Unauthorized: You are not the assigned doctor.");
+        if (!appt.getDoctor().getId().equals(doctor.getId())) {
+            throw new AppointmentException("Access Denied: Only the assigned doctor can complete this visit.");
         }
 
-        // 1. Update Appointment Status to COMPLETED
         appt.setStatus("Completed");
         appointmentRepo.save(appt);
 
-        // 2. Create and Store Medical History Record [cite: 68, 71]
         MedicalHistory history = new MedicalHistory();
         history.setPatient(appt.getPatient());
-        history.setDiagnosis(diagnosis); // [cite: 74]
-        history.setTreatment(treatment); // [cite: 75]
-        history.setDateOfVisit(LocalDate.now()); // [cite: 76]
+        history.setDiagnosis(diagnosis);
+        history.setTreatment(treatment);
+        history.setDateOfVisit(LocalDate.now());
 
         return medicalHistoryRepo.save(history);
     }
 
-    public List<Appointment> getPatientAppointments(Long patientId) {
-        return appointmentRepo.findByPatientId(patientId);
+    public List<Appointment> getPatientAppointmentsByEmail(String email) {
+        User patient = findUserByEmail(email);
+        return appointmentRepo.findByPatientId(patient.getId());
     }
 
-    public List<Appointment> getDoctorAppointments(Long doctorId) {
-        return appointmentRepo.findByDoctorId(doctorId);
+    public List<Appointment> getDoctorAppointmentsByEmail(String email) {
+        User doctor = findUserByEmail(email);
+        return appointmentRepo.findByDoctorId(doctor.getId());
     }
 
-    // New retrieval method for Medical History records [cite: 68]
     public List<MedicalHistory> getPatientHistory(Long patientId) {
         return medicalHistoryRepo.findByPatientId(patientId);
     }

@@ -1,11 +1,18 @@
 package com.example.HealthCareManagement.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 
 public class AvailabilityDTO {
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate availableDate;
+
+    @JsonFormat(pattern = "HH:mm:ss")
     private LocalTime startTime;
+
+    @JsonFormat(pattern = "HH:mm:ss")
     private LocalTime endTime;
 
     public AvailabilityDTO() {}

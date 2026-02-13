@@ -9,11 +9,11 @@ import java.util.List;
 @Repository
 public interface AvailabilityRepository extends JpaRepository<Availability, Long> {
 
-    // This is the method the error is complaining about
+    // Add this line to fix the compilation error
+    List<Availability> findByDoctorIdAndIsBookedFalse(Long doctorId);
+
+    // Ensure these are also present for your other services
     List<Availability> findByDoctorIdAndAvailableDate(Long doctorId, LocalDate availableDate);
 
-    // You also need these for the other features we built
     List<Availability> findByDoctorId(Long doctorId);
-
-    List<Availability> findByDoctorIdAndIsBookedFalse(Long doctorId);
 }
