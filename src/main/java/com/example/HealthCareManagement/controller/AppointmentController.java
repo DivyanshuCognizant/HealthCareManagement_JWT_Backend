@@ -35,7 +35,7 @@ public class AppointmentController {
             @PathVariable Long appointmentId,
             @RequestParam String reason) {
         appointmentService.cancelAppointmentByEmail(principal.getName(), appointmentId, reason);
-        return ResponseEntity.ok("Cancelled successfully.");
+        return ResponseEntity.ok("Appointment cancelled and slot is now free.");
     }
 
     // 3. Reschedule Appointment
@@ -72,8 +72,14 @@ public class AppointmentController {
 
     // 7. View Patient Medical History (Patient views their own, or Doctor views specific patient)
     @GetMapping("/history/{patientId}")
-    public ResponseEntity<List<MedicalHistory>> getHistory(@PathVariable Long patientId) {
-        // Keeping patientId here because a Doctor needs to see a specific patient's history
-        return ResponseEntity.ok(appointmentService.getPatientHistory(patientId));
+    public ResponseEntity<List<MedicalHistory>> getHistory(
+            Principal principal,
+            @PathVariable Long patientId) {
+        return ResponseEntity.ok(appointmentService.getPatientHistoryWithAccess(principal.getName(), patientId));
+    }
+
+    @GetMapping("/history")
+    public ResponseEntity<List<MedicalHistory>> getAllHistory() {
+        return ResponseEntity.ok(appointmentService.getAllHistory());
     }
 }

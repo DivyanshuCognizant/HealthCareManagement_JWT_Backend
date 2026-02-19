@@ -7,6 +7,6 @@ import java.util.List;
 
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
-    // This naming convention allows Spring to find notifications for any User
     List<Notification> findByRecipientId(Long userId);
+    void deleteByRecipientId(Long userId);
 }

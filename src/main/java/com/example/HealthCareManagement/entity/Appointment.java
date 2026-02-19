@@ -3,6 +3,7 @@ import com.example.HealthCareManagement.entity.User;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @Table(name = "appointments")
@@ -11,9 +12,9 @@ public class Appointment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id; // Matches AppointmentID
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.EAGER) // Forces the DB to get the patient details immediately
     @JoinColumn(name = "patient_id")
-    @JsonIgnore
+    @JsonIgnoreProperties({"appointments", "passwordHash", "medicalHistory"}) // Prevents infinite loops
     private User patient; // Link to PatientID
 
     @ManyToOne

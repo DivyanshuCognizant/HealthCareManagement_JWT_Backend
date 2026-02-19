@@ -8,12 +8,8 @@ import java.util.List;
 
 @Repository
 public interface AvailabilityRepository extends JpaRepository<Availability, Long> {
-
-    // Add this line to fix the compilation error
     List<Availability> findByDoctorIdAndIsBookedFalse(Long doctorId);
-
-    // Ensure these are also present for your other services
     List<Availability> findByDoctorIdAndAvailableDate(Long doctorId, LocalDate availableDate);
-
     List<Availability> findByDoctorId(Long doctorId);
+    void deleteByDoctorId(Long doctorId);
 }

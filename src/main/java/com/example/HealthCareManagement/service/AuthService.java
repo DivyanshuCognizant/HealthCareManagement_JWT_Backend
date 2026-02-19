@@ -144,4 +144,14 @@ public class AuthService {
         user.setEnabled(true);
         userRepo.save(user);
     }
+    // Inside AuthService.java
+
+    /**
+     * GET CURRENT USER: Finds user details based on the email extracted from the Token.
+     */
+    //added for frontend
+    public User getUserByEmail(String email) {
+        return userRepo.findByEmail(email.trim().toLowerCase())
+                .orElseThrow(() -> new AppointmentException("User profile not found."));
+    }
 }

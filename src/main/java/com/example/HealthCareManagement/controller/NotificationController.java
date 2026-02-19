@@ -21,4 +21,9 @@ public class NotificationController {
         // Calling the synchronized method name from the repository
         return notificationRepo.findByRecipientId(userId);
     }
+
+    @DeleteMapping("/{notificationId}")
+    public void deleteNotification(@PathVariable Long notificationId) {
+        notificationRepo.deleteById(notificationId);
+    }
 }

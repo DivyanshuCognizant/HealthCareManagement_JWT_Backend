@@ -23,6 +23,7 @@ public class DoctorSearchController {
         return ResponseEntity.ok(searchService.searchBySpecialization(query));
     }
 
+
     // STEP 2: View Free Slots for the chosen Doctor
     // This is how the patient "knows" the slots!
     @GetMapping("/slots/{doctorId}")

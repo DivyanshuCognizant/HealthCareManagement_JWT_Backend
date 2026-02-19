@@ -1,9 +1,10 @@
 package com.example.HealthCareManagement.controller;
 
 import com.example.HealthCareManagement.entity.User;
-import com.example.HealthCareManagement.repository.UserRepository;
+import com.example.HealthCareManagement.repository.*;
 import com.example.HealthCareManagement.service.AuthService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,10 +16,22 @@ public class AdminController {
 
     private final UserRepository userRepo;
     private final AuthService authService;
+    private final AppointmentRepository appointmentRepo;
+    private final AvailabilityRepository availabilityRepo;
+    private final MedicalHistoryRepository medicalHistoryRepo;
+    private final NotificationRepository notificationRepo;
 
-    public AdminController(UserRepository userRepo, AuthService authService) {
+    public AdminController(UserRepository userRepo, AuthService authService,
+                           AppointmentRepository appointmentRepo,
+                           AvailabilityRepository availabilityRepo,
+                           MedicalHistoryRepository medicalHistoryRepo,
+                           NotificationRepository notificationRepo) {
         this.userRepo = userRepo;
         this.authService = authService;
+        this.appointmentRepo = appointmentRepo;
+        this.availabilityRepo = availabilityRepo;
+        this.medicalHistoryRepo = medicalHistoryRepo;
+        this.notificationRepo = notificationRepo;
     }
 
     /**
@@ -50,13 +63,27 @@ public class AdminController {
     public ResponseEntity<List<User>> getAllUsers() {
         return ResponseEntity.ok(userRepo.findAll());
     }
-    public class LoginRequest {
-        private String email;
-        private String password;
-        // Getters and Setters are REQUIRED
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
+
+    @DeleteMapping("/delete-user/{userId}")
+    @Transactional
+    public ResponseEntity<String> deleteUser(@PathVariable Long userId) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Delete notifications first
+        notificationRepo.deleteByRecipientId(userId);
+
+        // Delete related records
+        if ("DOCTOR".equals(user.getRole())) {
+            availabilityRepo.deleteByDoctorId(userId);
+            appointmentRepo.deleteByDoctorId(userId);
+            medicalHistoryRepo.deleteByDoctorId(userId);
+        } else {
+            appointmentRepo.deleteByPatientId(userId);
+            medicalHistoryRepo.deleteByPatientId(userId);
+        }
+
+        userRepo.delete(user);
+        return ResponseEntity.ok("User deleted successfully");
     }
 }

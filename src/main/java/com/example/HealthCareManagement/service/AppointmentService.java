@@ -77,18 +77,36 @@ public class AppointmentService {
         Appointment appt = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException("Appointment not found."));
 
-        // Security Check: Ensure the user cancelling is either the Doctor or the Patient of THIS appointment
         if (!appt.getPatient().getId().equals(user.getId()) && !appt.getDoctor().getId().equals(user.getId())) {
-            throw new AppointmentException("Access Denied: You cannot cancel someone else's appointment.");
+            throw new AppointmentException("Access Denied: You cannot cancel this appointment.");
+        }
+
+        // Send notifications before deleting
+        try {
+            if ("PATIENT".equals(user.getRole())) {
+                // Patient cancelled - notify doctor
+                notificationService.createNotification(
+                    appt.getDoctor(),
+                    "Patient " + user.getName() + " cancelled appointment. Reason: " + reason
+                );
+            } else if ("DOCTOR".equals(user.getRole())) {
+                // Doctor cancelled - notify patient
+                notificationService.createNotification(
+                    appt.getPatient(),
+                    "Dr. " + user.getName() + " cancelled your appointment. Reason: " + reason
+                );
+            }
+        } catch (Exception e) {
+            System.err.println("Notification failed: " + e.getMessage());
         }
 
         Availability slot = appt.getAvailability();
+        appt.setAvailability(null);
+
+        appointmentRepo.delete(appt);
+
         slot.setBooked(false);
         availabilityRepo.save(slot);
-
-        appt.setStatus("Cancelled");
-        appt.setComments("Cancelled by " + user.getName() + ". Reason: " + reason);
-        appointmentRepo.save(appt);
     }
 
     @Transactional
@@ -113,7 +131,19 @@ public class AppointmentService {
 
         appt.setAvailability(newSlot);
         appt.setComments("Rescheduled. Reason: " + reason);
-        return appointmentRepo.save(appt);
+        Appointment savedAppt = appointmentRepo.save(appt);
+
+        // Send notification to doctor
+        try {
+            notificationService.createNotification(
+                appt.getDoctor(),
+                "Patient " + user.getName() + " rescheduled appointment. Reason: " + reason
+            );
+        } catch (Exception e) {
+            System.err.println("Notification failed: " + e.getMessage());
+        }
+
+        return savedAppt;
     }
 
     @Transactional
@@ -132,6 +162,7 @@ public class AppointmentService {
 
         MedicalHistory history = new MedicalHistory();
         history.setPatient(appt.getPatient());
+        history.setDoctor(doctor);
         history.setDiagnosis(diagnosis);
         history.setTreatment(treatment);
         history.setDateOfVisit(LocalDate.now());
@@ -151,5 +182,24 @@ public class AppointmentService {
 
     public List<MedicalHistory> getPatientHistory(Long patientId) {
         return medicalHistoryRepo.findByPatientId(patientId);
+    }
+
+    public List<MedicalHistory> getPatientHistoryWithAccess(String email, Long patientId) {
+        User user = findUserByEmail(email);
+
+        // Admin and Doctor can view any patient's history
+        if ("ADMIN".equals(user.getRole()) || "DOCTOR".equals(user.getRole())) {
+            return medicalHistoryRepo.findByPatientId(patientId);
+        }
+
+        // Patient can only view their own history
+        if (!user.getId().equals(patientId)) {
+            throw new AppointmentException("Access Denied: You can only view your own medical history.");
+        }
+        return medicalHistoryRepo.findByPatientId(patientId);
+    }
+
+    public List<MedicalHistory> getAllHistory() {
+        return medicalHistoryRepo.findAll();
     }
 }

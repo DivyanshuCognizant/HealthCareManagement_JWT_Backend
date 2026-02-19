@@ -42,6 +42,7 @@ public class AuthController {
         String roleName = String.valueOf(user.getRole());
         String token = jwtUtil.generateToken(user.getEmail(), roleName);
 
+        // 3. Return the FULL object
         return ResponseEntity.ok(new AuthResponse(token, roleName));
     }
 
@@ -75,5 +76,13 @@ public class AuthController {
     public ResponseEntity<List<User>> getAllDoctors() {
         // Returns the full User objects so the Patient can identify the doctor
         return ResponseEntity.ok(userRepo.findByRole("DOCTOR"));
+    }
+    // Inside AuthController.java
+//added for frontend
+    @GetMapping("/me")
+    public ResponseEntity<User> getCurrentUser(java.security.Principal principal) {
+        // principal.getName() returns the email stored in the JWT token
+        User user = authService.getUserByEmail(principal.getName());
+        return ResponseEntity.ok(user);
     }
 }

@@ -42,6 +42,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 1. PUBLIC: Strictly open these up for login/register/directory
                         .requestMatchers("/auth/login", "/auth/register", "/auth/doctors").permitAll()
+                        .requestMatchers("/api/search/**").permitAll()
+
 
                         // 2. ADMIN: Restricted to ROLE_ADMIN
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -89,3 +91,4 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 }
+// Allow everyone to search doctors

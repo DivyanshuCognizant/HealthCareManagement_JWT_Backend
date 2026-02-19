@@ -12,11 +12,15 @@ public class MedicalHistory {
 
     @ManyToOne
     @JoinColumn(name = "patient_id")
-    private User patient; //
+    private User patient;
 
-    private String diagnosis; //
-    private String treatment; //
-    private LocalDate dateOfVisit; //
+    @ManyToOne
+    @JoinColumn(name = "doctor_id")
+    private User doctor;
+
+    private String diagnosis;
+    private String treatment;
+    private LocalDate dateOfVisit;
 
     public MedicalHistory() {}
 
@@ -24,6 +28,8 @@ public class MedicalHistory {
     public void setHistoryId(Long historyId) { this.historyId = historyId; }
     public User getPatient() { return patient; }
     public void setPatient(User patient) { this.patient = patient; }
+    public User getDoctor() { return doctor; }
+    public void setDoctor(User doctor) { this.doctor = doctor; }
     public String getDiagnosis() { return diagnosis; }
     public void setDiagnosis(String diagnosis) { this.diagnosis = diagnosis; }
     public String getTreatment() { return treatment; }

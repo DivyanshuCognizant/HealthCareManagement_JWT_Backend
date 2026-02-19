@@ -7,6 +7,7 @@ import java.util.List;
 
 @Repository
 public interface MedicalHistoryRepository extends JpaRepository<MedicalHistory, Long> {
-    // Allows doctors to retrieve a specific patient's past visits [cite: 17, 68]
     List<MedicalHistory> findByPatientId(Long patientId);
+    void deleteByPatientId(Long patientId);
+    void deleteByDoctorId(Long doctorId);
 }
